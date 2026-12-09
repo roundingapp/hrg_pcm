@@ -16,7 +16,7 @@ for(const filename of ['workspace.html','index.html']) {
   html=html.replace(/src="app\.js(?:\?v=[^"]*)?"/,'src="app.js?v='+await digest('app.js')+'"');
   for(const css of ['shared/owner.css','shared/pcm.css','workspace.css'])
     html=html.replace(new RegExp('href="'+css.replaceAll('.','\\.')+'(?:\\?v=[^"]*)?"'),'href="'+css+'?v='+await digest(css)+'"');
-  const policy="default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://login.microsoftonline.com https://*.msauth.net https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://hrg-pay-tracker.firebaseapp.com; frame-src 'self' https://login.microsoftonline.com https://hrg-pay-tracker.firebaseapp.com; object-src 'none'; base-uri 'none'; form-action 'self'";
+  const policy="default-src 'self'; script-src 'self' https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://login.microsoftonline.com https://*.msauth.net https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://hrg-clinical.firebaseapp.com; frame-src 'self' https://login.microsoftonline.com https://hrg-clinical.firebaseapp.com; object-src 'none'; base-uri 'none'; form-action 'self'";
   html=html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\n?/,'');
   html=html.replace('<meta charset="utf-8">','<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="'+policy+'">');
   await writeFile(filename,html);

@@ -8,6 +8,11 @@ server is used. Microsoft sign-in is an OAuth identity option; it requires no
 Azure hosting subscription. Its secret is stored in Firebase provider settings,
 never browser code or GitHub.
 
+Since 2026-12-08 the Firebase project is `hrg-clinical`, the practice's project
+covered by the Google BAA. Its sign-in settings, the `pcm_access` identities, the
+PCM rules and every `pcm_*` record were copied there unchanged, and the console
+publishes to it. The earlier project no longer serves PCM.
+
 The user explicitly selected Firestore, confirmed a Google BAA, and approved the
 PCM security rules and owner/publisher permissions. This supersedes the earlier
 Microsoft storage plan. No clinical dataset was uploaded to SharePoint. The
