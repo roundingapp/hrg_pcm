@@ -16,9 +16,9 @@ async function load(){
   if(loading)return;const ticket=epoch;loading=true;$('#reload').disabled=true;
   try{
     const meta=await waitForRead(api('/api/pcm/meta'));if(ticket!==epoch)return;status('');
-    $('#asof').textContent='Data through '+meta.asof;$('#published').textContent='Published '+new Date(meta.built).toLocaleString();
+    $('#asof').textContent='Data through '+meta.asof;$('#published').textContent='Published '+new Date(meta.built).toLocaleString()+(meta.calls_through?' · Calls through '+new Date(meta.calls_through+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}):'');
     $('#login').hidden=true;$('#workspace').hidden=false;$('#session-actions').hidden=false;
-    if(!pcm){pcm=createPCM({api,openDialog,dialogVersion:()=>dialogRequest,toast,showFinancials:false,isActive:()=>epoch===ticket&&!$('#workspace').hidden});$('#content').innerHTML=pcm.render();await pcm.wire();}
+    if(!pcm){pcm=createPCM({api,openDialog,dialogVersion:()=>dialogRequest,toast,showFinancials:false,phoneTime:true,isActive:()=>epoch===ticket&&!$('#workspace').hidden});$('#content').innerHTML=pcm.render();await pcm.wire();}
     else await pcm.refresh();
   }catch(e){if(ticket===epoch){status(e.message);$('#session-actions').hidden=!identity?.user();}}
   finally{loading=false;$('#reload').disabled=false;}

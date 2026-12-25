@@ -75,3 +75,87 @@
         && request.resource.data.note is string && request.resource.data.note.size() > 0 && request.resource.data.note.size() <= 4000
         && request.resource.data.recorded_by == request.auth.uid && request.resource.data.occurred == request.time;
     }
+
+    // ---- Phone time (8x8 call records). Added for call-time capture. ----
+    // Staff link a phone number to a patient; every change keeps an immutable before/after record.
+    function pcmNumber(n) { return n is string && n.matches('^[0-9]{10}$'); }
+    function pcmLink(d) { return {'status': d.status, 'patientId': d.patientId, 'source': d.source}; }
+    match /pcm_phones/{number} {
+      function validPhone() {
+        let d = request.resource.data;
+        let c = getAfter(/databases/$(database)/documents/pcm_phone_changes/$(number + '__' + string(d.revision))).data;
+        return pcmWrite() && pcmNumber(number)
+          && d.keys().hasOnly(['status','patientId','source','revision','recorded_by','updated'])
+          && d.keys().hasAll(['status','patientId','source','revision','recorded_by','updated'])
+          && d.status in ['linked','not_patient','unlinked'] && d.source in ['confirmed','manual']
+          && d.patientId is string && (d.status == 'linked' ? pcmPatient(d.patientId) : d.patientId == '')
+          && d.revision is int && d.revision > 0
+          && d.recorded_by == request.auth.uid && d.updated == request.time
+          && c.number == number && c.revision == d.revision && c.current == pcmLink(d)
+          && c.recorded_by == d.recorded_by && c.occurred == request.time;
+      }
+      allow read: if pcmRead();
+      allow create: if validPhone() && request.resource.data.revision == 1;
+      allow update: if validPhone() && request.resource.data.revision == resource.data.revision + 1;
+    }
+    match /pcm_phone_changes/{id} {
+      function validPhoneChange() {
+        let d = request.resource.data;
+        let path = /databases/$(database)/documents/pcm_phones/$(d.number);
+        let after = getAfter(path).data;
+        let previous = exists(path) ? pcmLink(get(path).data) : {'status': 'unlinked', 'patientId': '', 'source': 'manual'};
+        return pcmWrite() && pcmNumber(d.number) && id == d.number + '__' + string(d.revision)
+          && d.keys().hasOnly(['number','previous','current','revision','recorded_by','occurred'])
+          && d.revision == after.revision && d.previous == previous && d.current == pcmLink(after)
+          && d.recorded_by == request.auth.uid && d.occurred == request.time;
+      }
+      allow read: if pcmRead();
+      allow create: if validPhoneChange();
+    }
+    // One document per call on a linked number. The publisher owns the call facts;
+    // staff may only remove a call from the count (or restore it), with a reason and an audit record.
+    match /pcm_calls/{id} {
+      function callFacts() { return ['patientId','patientMonth','period','number','started','direction','seconds','ext','bucket','active']; }
+      function validFacts() {
+        let d = request.resource.data;
+        return pcmPatient(d.patientId) && pcmMonth(d.period) && d.patientMonth == d.patientId + ':' + d.period
+          && pcmNumber(d.number) && d.started is string && d.started.size() <= 40
+          && d.direction in ['Incoming','Outgoing'] && d.seconds is int && d.seconds >= 0 && d.seconds <= 86400
+          && d.ext is string && d.ext.size() <= 12 && d.bucket in ['staff','physician'] && d.active is bool;
+      }
+      function validExclusion() {
+        let d = request.resource.data;
+        let c = getAfter(/databases/$(database)/documents/pcm_call_changes/$(id + '__' + string(d.revision))).data;
+        return d.diff(resource.data).affectedKeys().hasOnly(['excluded','excluded_reason','revision','recorded_by','updated'])
+          && d.excluded is bool && d.excluded != resource.data.excluded
+          && d.excluded_reason is string && d.excluded_reason.size() <= 500 && (!d.excluded || d.excluded_reason.size() > 0)
+          && d.revision == resource.data.revision + 1
+          && d.recorded_by == request.auth.uid && d.updated == request.time
+          && c.callId == id && c.revision == d.revision && c.excluded == d.excluded && c.reason == d.excluded_reason
+          && c.recorded_by == d.recorded_by && c.occurred == request.time;
+      }
+      allow read: if pcmRead();
+      allow create: if pcmPublish() && id.matches('^[0-9]{1,24}$')
+        && request.resource.data.keys().hasOnly(callFacts().concat(['excluded','excluded_reason','revision']))
+        && request.resource.data.keys().hasAll(callFacts().concat(['excluded','excluded_reason','revision']))
+        && request.resource.data.excluded == false && request.resource.data.excluded_reason == ''
+        && request.resource.data.revision == 0 && validFacts();
+      allow update: if (pcmPublish() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(callFacts()) && validFacts())
+        || (pcmWrite() && validExclusion());
+    }
+    match /pcm_call_changes/{id} {
+      function validCallChange() {
+        let d = request.resource.data;
+        let after = getAfter(/databases/$(database)/documents/pcm_calls/$(d.callId)).data;
+        return pcmWrite() && id == d.callId + '__' + string(d.revision)
+          && d.keys().hasOnly(['callId','patientId','excluded','reason','revision','recorded_by','occurred'])
+          && d.revision == after.revision && d.excluded == after.excluded && d.reason == after.excluded_reason
+          && d.patientId == after.patientId
+          && d.recorded_by == request.auth.uid && d.occurred == request.time;
+      }
+      allow read: if pcmRead();
+      allow create: if validCallChange();
+    }
+    // Publisher-only reference data: unlinked-number queue and the look-back phone-minute summary.
+    match /pcm_call_meta/{id} { allow read: if pcmRead(); allow write: if pcmPublish(); }
+    match /pcm_call_chunks/{id} { allow read: if pcmRead(); allow create, delete: if pcmPublish(); }

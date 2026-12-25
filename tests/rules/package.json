@@ -1,0 +1,13 @@
+{
+  "name": "hrg-pcm-rules-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore --project demo-hrg-pcm 'node --test rules.test.mjs'"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "*",
+    "firebase": "*",
+    "firebase-tools": "*"
+  }
+}

@@ -105,3 +105,25 @@ responses and initial-load completion in Chrome and WebKit. WebKit loaded the
 real 1,075-patient worklist in 1.3 seconds, refreshed and signed out successfully.
 Its new Firestore transport also passed synthetic atomic-write, server-timestamp
 and mandatory-audit checks. The isolated test documents were removed.
+
+## Phone time (branch `call-time`, not yet deployed)
+
+Calls come from the 8x8 Analytics API into `calls.duckdb` on the Mac mini
+(`~/HRG/console/calls/`), nightly at 05:30. `publish.py` writes calls on
+staff-linked numbers to `pcm_calls`, and the link queue and look-back summary to
+`pcm_call_chunks` behind the `pcm_call_meta/current` pointer. Staff write
+`pcm_phones` (with `pcm_phone_changes`) and may only remove or restore a call
+(with `pcm_call_changes`); call facts are publisher-only.
+
+Deploy order: rules first, then one publish, then this site. The site reads
+`pcm_call_meta`, which the rules before this change deny.
+
+Checks:
+
+    npm test                                  # store logic, 14 tests
+    python3 tests/test_calls_browser.py       # Chrome + WebKit, synthetic data
+    cd tests/rules && npm install && PATH=/opt/homebrew/opt/openjdk/bin:$PATH npm test
+    # exact file to be deployed:
+    RULES_FILE=/path/to/full/firestore.rules npm test
+
+Decision record: `~/HRG/docs/decisions/2026-12-24-pcm-call-time.md`.
